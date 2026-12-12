@@ -1,5 +1,8 @@
+import time
+import uuid
 from functools import partial
 from langgraph.graph import END, START, StateGraph
+from agent.config import configure_langsmith
 from agent.nodes import (
     abstain_node,
     generate_node,
@@ -14,7 +17,6 @@ from agent.schemas import RAGState
 
 
 def route_after_grading(state: RAGState) -> str:
-    """Decides whether to generate, rewrite the query, fall back to web search, or abstain."""
     if state.get("relevant_docs"):
         return "generate"
     if state.get("retrieval_attempts", 0) < 2:
@@ -25,14 +27,12 @@ def route_after_grading(state: RAGState) -> str:
 
 
 def route_after_web_search(state: RAGState) -> str:
-    """Generates an answer if DuckDuckGo found evidence; otherwise abstains honestly."""
     if state.get("relevant_docs"):
         return "generate"
     return "abstain"
 
 
 def route_after_critique(state: RAGState) -> str:
-    """Approves verified answers, triggers 1 self-healing rewrite, or abstains if still ungrounded."""
     if state.get("is_grounded") and state.get("is_useful"):
         return END
     if state.get("generation_attempts", 0) < 2:
@@ -41,10 +41,8 @@ def route_after_critique(state: RAGState) -> str:
 
 
 def build_rag_graph(retriever: HybridRetriever):
-    """Compiles the cyclical Hybrid Self-Corrective RAG LangGraph."""
     workflow = StateGraph(RAGState)
 
-    # Register all 7 nodes
     workflow.add_node("retrieve", partial(retrieve_node, retriever=retriever))
     workflow.add_node("grade_documents", grade_documents_node)
     workflow.add_node("rewrite_query", rewrite_query_node)
@@ -53,7 +51,6 @@ def build_rag_graph(retriever: HybridRetriever):
     workflow.add_node("self_critique", self_critique_node)
     workflow.add_node("abstain", abstain_node)
 
-    # Wire edges & self-healing decision gates
     workflow.add_edge(START, "retrieve")
     workflow.add_edge("retrieve", "grade_documents")
 
@@ -95,8 +92,10 @@ def build_rag_graph(retriever: HybridRetriever):
     return workflow.compile()
 
 
-def run_rag_pipeline(graph, question: str) -> dict:
-    """Executes the Self-Healing RAG workflow cleanly from a fresh initial state."""
+def run_rag_pipeline(graph, question: str, run_tag: str = "interactive") -> dict:
+    configure_langsmith()
+    run_id = uuid.uuid4()
+
     initial_state: RAGState = {
         "question": question.strip(),
         "search_query": question.strip(),
@@ -113,4 +112,19 @@ def run_rag_pipeline(graph, question: str) -> dict:
         "abstained": False,
         "trace_log": [],
     }
-    return graph.invoke(initial_state)
+
+    start_ts = time.perf_counter()
+    result = graph.invoke(
+        initial_state,
+        config={
+            "run_id": run_id,
+            "run_name": "Hybrid-Self-CRAG-Pipeline",
+            "tags": ["self-crag", run_tag],
+            "metadata": {"question": question.strip()},
+        },
+    )
+    elapsed_sec = round(time.perf_counter() - start_ts, 2)
+
+    result["langsmith_run_id"] = str(run_id)
+    result["latency_sec"] = elapsed_sec
+    return result

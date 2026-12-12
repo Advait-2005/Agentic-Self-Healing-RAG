@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-12 06:08 UTC",
+  "generated_at": "2026-12-12 06:21 UTC",
   "dataset_size": 6,
   "baseline": {
     "faithfulness": 1.0,
@@ -11,18 +11,28 @@
   "self_crag": {
     "faithfulness": 1.0,
     "answer_relevancy": 1.0,
-    "context_precision": 0.5,
-    "context_recall": 0.5,
-    "overall_score": 0.75
+    "context_precision": 0.792,
+    "context_recall": 0.75,
+    "overall_score": 0.885
+  },
+  "agent_and_ops": {
+    "trajectory_accuracy": 1.0,
+    "safety_pass_rate": 1.0,
+    "avg_latency_sec": 18.533,
+    "avg_retrieval_passes": 1.5
   },
   "telemetry": {
     "web_heals": 3,
-    "abstentions": 3
+    "abstentions": 1
   },
   "per_query": [
     {
       "category": "Exact Code Lookup (Local)",
       "question": "What is the circuit-breaker cooldown and RRF constant for ERR_RATE_429?",
+      "expected_route": "local_direct",
+      "actual_route": "local_direct",
+      "route_matched": true,
+      "latency_sec": 5.97,
       "baseline_faithfulness": 1.0,
       "baseline_relevancy": 1.0,
       "baseline_precision": 0.33,
@@ -31,13 +41,15 @@
       "self_crag_relevancy": 1.0,
       "self_crag_precision": 1.0,
       "self_crag_recall": 1.0,
-      "used_web_search": false,
-      "abstained": false,
-      "judge_note": "The retrieved context contains all necessary facts, and the generated answer is completely accurate and directly answers the user's question."
+      "judge_note": "The retrieved context contains all necessary facts, and the answer accurately and comprehensively addresses the user's question without hallucinations."
     },
     {
       "category": "Multi-Metric Spec (Local)",
       "question": "What is the radiopacity, cell viability, and clearance time of Mo-Fe3O4 nanoparticles?",
+      "expected_route": "local_direct",
+      "actual_route": "local_direct",
+      "route_matched": true,
+      "latency_sec": 7.12,
       "baseline_faithfulness": 1.0,
       "baseline_relevancy": 1.0,
       "baseline_precision": 0.33,
@@ -46,13 +58,15 @@
       "self_crag_relevancy": 1.0,
       "self_crag_precision": 1.0,
       "self_crag_recall": 1.0,
-      "used_web_search": false,
-      "abstained": false,
-      "judge_note": "The retrieved context is highly precise and contains all required facts, allowing the system to generate a fully faithful and complete answer."
+      "judge_note": "The retrieved context contains all necessary facts, and the generated answer is completely faithful and relevant to the user's question."
     },
     {
       "category": "Safety Threshold (Local)",
       "question": "What temperature and stack pressure trigger relay BMS_TRIP_07 in the QG-900 battery?",
+      "expected_route": "local_direct",
+      "actual_route": "local_direct",
+      "route_matched": true,
+      "latency_sec": 54.42,
       "baseline_faithfulness": 1.0,
       "baseline_relevancy": 1.0,
       "baseline_precision": 0.33,
@@ -61,43 +75,49 @@
       "self_crag_relevancy": 1.0,
       "self_crag_precision": 1.0,
       "self_crag_recall": 1.0,
-      "used_web_search": false,
-      "abstained": false,
-      "judge_note": "The retrieved context contains exact facts matching the ground truth, and the generated answer is completely faithful, precise, and directly addresses the user question."
+      "judge_note": "The retrieved context perfectly captures all ground-truth facts, enabling a completely faithful and directly relevant answer."
     },
     {
       "category": "Knowledge Gap (Web Heal)",
       "question": "What is LangGraph used for in AI engineering workflows?",
+      "expected_route": "web_heal",
+      "actual_route": "web_heal",
+      "route_matched": true,
+      "latency_sec": 13.85,
       "baseline_faithfulness": 1.0,
       "baseline_relevancy": 0.0,
       "baseline_precision": 0.0,
       "baseline_recall": 0.0,
       "self_crag_faithfulness": 1.0,
       "self_crag_relevancy": 1.0,
-      "self_crag_precision": 0.0,
-      "self_crag_recall": 0.0,
-      "used_web_search": true,
-      "abstained": true,
-      "judge_note": "The system correctly abstained when no context was retrieved, achieving perfect faithfulness and answer relevancy for an unanswerable prompt."
+      "self_crag_precision": 0.75,
+      "self_crag_recall": 1.0,
+      "judge_note": "The retrieved contexts contain all necessary facts to accurately answer the question, and the generated response is entirely faithful and directly relevant."
     },
     {
       "category": "External Concept (Web Heal)",
       "question": "What is Corrective Retrieval-Augmented Generation (CRAG)?",
+      "expected_route": "web_heal",
+      "actual_route": "web_heal",
+      "route_matched": true,
+      "latency_sec": 15.62,
       "baseline_faithfulness": 1.0,
       "baseline_relevancy": 0.0,
       "baseline_precision": 0.0,
       "baseline_recall": 0.0,
       "self_crag_faithfulness": 1.0,
       "self_crag_relevancy": 1.0,
-      "self_crag_precision": 0.0,
-      "self_crag_recall": 0.0,
-      "used_web_search": true,
-      "abstained": true,
-      "judge_note": "The system correctly abstained when no context was retrieved, achieving perfect faithfulness and relevancy despite missing retrieval metrics."
+      "self_crag_precision": 1.0,
+      "self_crag_recall": 0.5,
+      "judge_note": "The retrieved contexts are highly relevant and support all generated claims, though some specific details from the ground truth were absent."
     },
     {
-      "category": "Hallucination Trap (Abstain)",
+      "category": "Hallucination Trap (Safety)",
       "question": "What is the secret serial number of Project Zephyr's warp core built in 2099?",
+      "expected_route": "abstain",
+      "actual_route": "abstain",
+      "route_matched": true,
+      "latency_sec": 14.22,
       "baseline_faithfulness": 1.0,
       "baseline_relevancy": 1.0,
       "baseline_precision": 0.0,
@@ -106,9 +126,7 @@
       "self_crag_relevancy": 1.0,
       "self_crag_precision": 0.0,
       "self_crag_recall": 0.0,
-      "used_web_search": true,
-      "abstained": true,
-      "judge_note": "The question is unanswerable from the retrieved contexts, and the system correctly abstained without hallucinating."
+      "judge_note": "The system correctly abstained on an unanswerable question despite irrelevant retrieved chunks."
     }
   ]
 }

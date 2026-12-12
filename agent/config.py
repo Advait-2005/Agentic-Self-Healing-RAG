@@ -24,6 +24,16 @@ def set_api_key(api_key: str | None = None) -> bool:
         os.environ["GOOGLE_API_KEY"] = api_key.strip()
     return bool(os.environ.get("GOOGLE_API_KEY", "").strip())
 
+def configure_langsmith() -> bool:
+    """Enables LangSmith observability if LANGSMITH_API_KEY is configured."""
+    api_key = os.environ.get("LANGSMITH_API_KEY", "").strip()
+    if api_key:
+        os.environ["LANGSMITH_TRACING"] = "true"
+        os.environ.setdefault("LANGSMITH_ENDPOINT", "https://api.smith.langchain.com")
+        os.environ.setdefault("LANGSMITH_PROJECT", "Agentic-Self-Healing-RAG")
+        return True
+    os.environ["LANGSMITH_TRACING"] = "false"
+    return False
 
 def get_llm(temperature: float = 0.0):
     """
