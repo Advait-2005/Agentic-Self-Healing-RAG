@@ -1,56 +1,61 @@
-from typing import TypedDict
+from typing import Literal, TypedDict
 from pydantic import BaseModel, Field
 
 
+class RouteDecision(BaseModel):
+    """Classifies the user's turn into chitchat, follow-up refinement, or knowledge retrieval."""
+
+    intent: Literal["chitchat", "follow_up_refine", "knowledge_rag"] = Field(
+        description=(
+            "'chitchat' for greetings, thanks, farewells, or questions about what this app can do; "
+            "'follow_up_refine' when the user asks to simplify, summarize, reformat, or elaborate on the assistant's previous answer without needing new external facts; "
+            "'knowledge_rag' for factual, technical, document, or web-lookup questions (including follow-ups asking for new facts about a prior topic)."
+        )
+    )
+    standalone_query: str = Field(
+        description=(
+            "If intent is 'knowledge_rag', rewrite the user's message into a self-contained search query resolving pronouns ('it', 'that', 'the second one') using chat history. Otherwise keep the original message."
+        )
+    )
+    reason: str = Field(description="Concise one-sentence explanation of the routing decision.")
+
+
 class ChunkGrade(BaseModel):
-    """Pre-generation CRAG check: is this retrieved chunk actually useful?"""
+    """Structured relevance grade for a single retrieved chunk."""
 
+    chunk_index: int = Field(description="0-based index of the chunk being graded.")
     is_relevant: bool = Field(
-        description="True if the chunk contains facts, definitions, or context helpful for answering the user's question; False if off-topic or noisy."
+        description="True only if the chunk contains concrete facts useful for answering the user's question."
     )
-    reason: str = Field(
-        description="One concise sentence explaining why the chunk passed or failed grading."
-    )
+    reason: str = Field(description="One concise sentence explaining why this chunk is relevant or noisy.")
 
 
-class RewrittenQuery(BaseModel):
-    """HyDE + Keyword expansion when first-pass retrieval fails."""
+class BatchChunkGrades(BaseModel):
+    """Batched relevance grades for all retrieved candidate chunks."""
 
-    rewritten_query: str = Field(
-        description="A sharper, keyword-rich search query to find missing facts in the documents or web."
-    )
-    hypothetical_passage: str = Field(
-        description="A brief 2-sentence hypothetical excerpt (HyDE) written in the style of the ideal source document."
-    )
+    grades: list[ChunkGrade]
 
 
-class HallucinationGrade(BaseModel):
-    """Self-RAG Critic #1: checks every claim against the retrieved evidence."""
+class SelfCritique(BaseModel):
+    """Dual Self-RAG verification gate checking groundedness and answer utility."""
 
     is_grounded: bool = Field(
-        description="True ONLY if every factual claim in the draft answer is directly supported by the provided source chunks."
+        description="True if every factual claim in the draft answer is strictly supported by the verified context chunks."
     )
-    unsupported_claims: str = Field(
-        description="Specific unsupported or exaggerated statements if is_grounded is False; otherwise 'None'."
-    )
-
-
-class UtilityGrade(BaseModel):
-    """Self-RAG Critic #2: checks whether the draft actually answers the question."""
-
     is_useful: bool = Field(
-        description="True if the draft clearly and directly resolves the user's question using available evidence."
+        description="True if the draft answer directly and clearly answers the user's question."
     )
-    missing_aspects: str = Field(
-        description="What part of the user's question was left unanswered if is_useful is False; otherwise 'None'."
+    feedback: str = Field(
+        description="Specific correction instructions if either check fails, or 'Verified' if both pass."
     )
 
 
 class RAGState(TypedDict):
-    """Shared state passed across all nodes in the Self-Healing RAG LangGraph."""
-
     question: str
     search_query: str
+    chat_history: list[dict]
+    intent: str
+    last_sources: list[dict]
     documents: list[dict]
     relevant_docs: list[dict]
     retrieval_attempts: int

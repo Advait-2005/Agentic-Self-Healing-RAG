@@ -5,8 +5,10 @@ from langgraph.graph import END, START, StateGraph
 from agent.config import configure_langsmith
 from agent.nodes import (
     abstain_node,
+    conversational_node,
     generate_node,
     grade_documents_node,
+    intent_router_node,
     retrieve_node,
     rewrite_query_node,
     self_critique_node,
@@ -14,6 +16,14 @@ from agent.nodes import (
 )
 from agent.retriever import HybridRetriever
 from agent.schemas import RAGState
+
+
+def route_by_intent(state: RAGState) -> str:
+    """Directs greetings and follow-up refinements to conversational_node, and factual queries to RAG."""
+    intent = state.get("intent", "knowledge_rag")
+    if intent in ("chitchat", "follow_up_refine"):
+        return "conversational"
+    return "retrieve"
 
 
 def route_after_grading(state: RAGState) -> str:
@@ -43,6 +53,8 @@ def route_after_critique(state: RAGState) -> str:
 def build_rag_graph(retriever: HybridRetriever):
     workflow = StateGraph(RAGState)
 
+    workflow.add_node("intent_router", intent_router_node)
+    workflow.add_node("conversational", conversational_node)
     workflow.add_node("retrieve", partial(retrieve_node, retriever=retriever))
     workflow.add_node("grade_documents", grade_documents_node)
     workflow.add_node("rewrite_query", rewrite_query_node)
@@ -51,7 +63,18 @@ def build_rag_graph(retriever: HybridRetriever):
     workflow.add_node("self_critique", self_critique_node)
     workflow.add_node("abstain", abstain_node)
 
-    workflow.add_edge(START, "retrieve")
+    workflow.add_edge(START, "intent_router")
+
+    workflow.add_conditional_edges(
+        "intent_router",
+        route_by_intent,
+        {
+            "conversational": "conversational",
+            "retrieve": "retrieve",
+        },
+    )
+
+    workflow.add_edge("conversational", END)
     workflow.add_edge("retrieve", "grade_documents")
 
     workflow.add_conditional_edges(
@@ -92,13 +115,22 @@ def build_rag_graph(retriever: HybridRetriever):
     return workflow.compile()
 
 
-def run_rag_pipeline(graph, question: str, run_tag: str = "interactive") -> dict:
+def run_rag_pipeline(
+    graph,
+    question: str,
+    chat_history: list[dict] | None = None,
+    last_sources: list[dict] | None = None,
+    run_tag: str = "interactive",
+) -> dict:
     configure_langsmith()
     run_id = uuid.uuid4()
 
     initial_state: RAGState = {
         "question": question.strip(),
         "search_query": question.strip(),
+        "chat_history": list(chat_history or []),
+        "intent": "knowledge_rag",
+        "last_sources": list(last_sources or []),
         "documents": [],
         "relevant_docs": [],
         "retrieval_attempts": 0,
@@ -120,7 +152,10 @@ def run_rag_pipeline(graph, question: str, run_tag: str = "interactive") -> dict
             "run_id": run_id,
             "run_name": "Hybrid-Self-CRAG-Pipeline",
             "tags": ["self-crag", run_tag],
-            "metadata": {"question": question.strip()},
+            "metadata": {
+                "question": question.strip(),
+                "history_turns": len(chat_history or []),
+            },
         },
     )
     elapsed_sec = round(time.perf_counter() - start_ts, 2)

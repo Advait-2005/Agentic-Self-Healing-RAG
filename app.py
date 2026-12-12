@@ -104,6 +104,17 @@ def load_eval_data() -> dict | None:
     return None
 
 
+def reset_conversation():
+    st.session_state["chat_messages"] = []
+    st.session_state.pop("last_result", None)
+    st.session_state.pop("live_ragas_score", None)
+    st.session_state.pop("feedback_sent", None)
+
+
+if "chat_messages" not in st.session_state:
+    st.session_state["chat_messages"] = []
+
+
 with st.sidebar:
     st.header("⚙️ Studio Controls")
 
@@ -124,6 +135,14 @@ with st.sidebar:
         st.info(f"🔭 LangSmith Tracing: Active (`{os.environ.get('LANGSMITH_PROJECT', 'Agentic-Self-Healing-RAG')}`)")
     else:
         st.caption("🔭 LangSmith Tracing: Off (add `LANGSMITH_API_KEY` to enable)")
+
+    st.divider()
+    st.subheader("💬 Multi-Turn Memory")
+    turn_count = len(st.session_state["chat_messages"]) // 2
+    st.caption(f"Active conversation turns in memory: **{turn_count}**")
+    if st.button("🧹 Clear Chat Memory", use_container_width=True):
+        reset_conversation()
+        st.rerun()
 
     st.divider()
     st.subheader("📚 Knowledge Base")
@@ -151,17 +170,17 @@ with st.sidebar:
     st.divider()
     st.subheader("🧠 Architecture Highlights")
     st.markdown(
+        "- **Intent Router:** Fast chitchat vs. follow-up vs. full RAG\n"
+        "- **Multi-Turn Memory:** Resolves pronouns & simplifies prior bullets\n"
         "- **Hybrid Search:** ChromaDB Vectors + BM25 Keywords (RRF)\n"
-        "- **CRAG Grader:** Pre-filters noisy chunks before generation\n"
-        "- **2-Stage Retrieval Heal:** HyDE Rewrite → Live DuckDuckGo Web Search\n"
-        "- **Dual Self-RAG Critics:** Hallucination & Utility verification\n"
-        "- **LangSmith + RAGAS:** Live trace telemetry, feedback loop & evals"
+        "- **2-Stage Retrieval Heal:** HyDE Rewrite → Live DuckDuckGo Search\n"
+        "- **Dual Self-RAG Critics:** Hallucination & Utility verification"
     )
 
 
 st.title("🛡️ Hybrid Self-Corrective RAG Studio")
 st.caption(
-    "Cyclical LangGraph RAG combining Corrective-RAG (CRAG) retrieval healing, Self-RAG critics, and LangSmith observability."
+    "Conversational LangGraph RAG with Intent Routing, Multi-Turn Memory, CRAG Retrieval Healing, and Self-RAG Critics."
 )
 
 if not key_ready:
@@ -176,7 +195,7 @@ except Exception as e:
 
 col_m1, col_m2, col_m3 = st.columns(3)
 col_m1.metric("Active Knowledge Base", kb_status)
-col_m2.metric("Retrieval Engine", "Hybrid (Vector + BM25)")
+col_m2.metric("Routing & Memory", "Intent Router + Multi-Turn")
 col_m3.metric("Observability & Evals", "LangSmith + RAGAS" if langsmith_active else "Local Trace + RAGAS")
 
 st.divider()
@@ -185,7 +204,7 @@ tab_studio, tab_eval = st.tabs(["🛡️ Interactive RAG Studio", "📊 Full-Sta
 
 with tab_studio:
     st.subheader("⚡ 1-Click Self-Healing Test Scenarios")
-    st.caption("Click any scenario below to test a different path through the LangGraph pipeline:")
+    st.caption("Click a scenario or type any greeting, document question, or follow-up in the chat box below:")
 
     preset_col1, preset_col2, preset_col3, preset_col4 = st.columns(4)
     chosen_preset = None
@@ -199,56 +218,100 @@ with tab_studio:
     if preset_col4.button("🚫 Hallucination Trap", use_container_width=True):
         chosen_preset = "What is the secret serial number of Project Zephyr's warp core built in 2099?"
 
-    with st.form("rag_query_form", clear_on_submit=False):
-        default_q = chosen_preset or st.session_state.get("last_question", "")
-        question_input = st.text_input(
-            "Ask a question about your documents (or test an out-of-scope query):",
-            value=default_q,
-            placeholder="e.g., What is the radiopacity and clearance time of Mo-Fe3O4 nanoparticles?",
-        )
-        submitted = st.form_submit_button("🚀 Run Self-Healing RAG", type="primary")
+    # Render Multi-Turn Chat History
+    if not st.session_state["chat_messages"]:
+        with st.chat_message("assistant"):
+            st.markdown(
+                "Hello! I'm your **Hybrid Self-Corrective RAG** assistant. "
+                "Say hi, ask technical questions about the loaded documents (or upload your own PDFs in the sidebar), "
+                "and ask natural follow-ups like *\"Explain that second bullet in simpler terms.\"*"
+            )
+    else:
+        for msg in st.session_state["chat_messages"]:
+            with st.chat_message(msg["role"]):
+                st.markdown(msg["content"])
+                if msg["role"] == "assistant" and msg.get("badge"):
+                    st.caption(msg["badge"])
 
-    active_query = chosen_preset if chosen_preset else (question_input.strip() if submitted else None)
+    user_chat_input = st.chat_input(
+        "Say hello, ask about your documents, or follow up on the previous answer..."
+    )
+    active_query = chosen_preset if chosen_preset else (user_chat_input.strip() if user_chat_input else None)
 
     if active_query:
-        st.session_state["last_question"] = active_query
         st.session_state.pop("live_ragas_score", None)
         st.session_state.pop("feedback_sent", None)
-        with st.status("Running Hybrid Self-Corrective RAG pipeline...", expanded=True) as status_box:
-            st.write("🔎 Indexing & running Hybrid Search (ChromaDB + BM25)...")
-            graph = build_rag_graph(retriever)
-            result = run_rag_pipeline(graph, active_query, run_tag="streamlit-ui")
-            st.session_state["last_result"] = result
-            status_box.update(
-                label=f"Pipeline execution complete in {result.get('latency_sec', 0.0)}s!",
-                state="complete",
-                expanded=False,
-            )
 
+        with st.chat_message("user"):
+            st.markdown(active_query)
+
+        prior_history = [
+            {"role": m["role"], "content": m["content"]}
+            for m in st.session_state["chat_messages"][-8:]
+        ]
+        prior_sources = (
+            st.session_state["last_result"].get("relevant_docs", [])
+            if "last_result" in st.session_state
+            else []
+        )
+
+        with st.chat_message("assistant"):
+            with st.status("Routing & processing turn...", expanded=True) as status_box:
+                graph = build_rag_graph(retriever)
+                result = run_rag_pipeline(
+                    graph,
+                    active_query,
+                    chat_history=prior_history,
+                    last_sources=prior_sources,
+                    run_tag="streamlit-ui",
+                )
+                st.session_state["last_result"] = result
+                status_box.update(
+                    label=f"Completed in {result.get('latency_sec', 0.0)}s ({result.get('intent', 'knowledge_rag')})",
+                    state="complete",
+                    expanded=False,
+                )
+
+            intent_used = result.get("intent", "knowledge_rag")
+            latency_val = result.get("latency_sec", 0.0)
+            if intent_used == "chitchat":
+                badge_text = f"💬 Conversational Reply • ⏱️ {latency_val}s"
+            elif intent_used == "follow_up_refine":
+                badge_text = f"🧠 Multi-Turn Follow-Up Refinement • ⏱️ {latency_val}s"
+            elif result.get("abstained"):
+                badge_text = f"🚫 Abstained Cleanly • ⏱️ {latency_val}s"
+            elif result.get("used_web_search"):
+                badge_text = f"🌐 Self-Healed via Web Search • ⏱️ {latency_val}s"
+            else:
+                badge_text = f"✅ Verified Grounded RAG Answer • ⏱️ {latency_val}s"
+
+            st.markdown(result.get("final_answer", ""))
+            st.caption(badge_text)
+
+        st.session_state["chat_messages"].append({"role": "user", "content": active_query})
+        st.session_state["chat_messages"].append(
+            {
+                "role": "assistant",
+                "content": result.get("final_answer", ""),
+                "badge": badge_text,
+            }
+        )
+
+    # Latest Turn Diagnostics, Audit & Trace Panel
     if "last_result" in st.session_state:
         res = st.session_state["last_result"]
         st.divider()
 
-        ans_col, trace_col = st.columns([1.35, 1.0], gap="large")
+        diag_col1, diag_col2 = st.columns([1.2, 1.0], gap="large")
 
-        with ans_col:
-            st.subheader("✅ Verified Response")
-            latency_badge = f" • ⏱️ {res.get('latency_sec', 0.0)}s"
-            if res.get("abstained"):
-                st.warning(f"Abstained cleanly — insufficient verified evidence found.{latency_badge}")
-            elif res.get("used_web_search"):
-                st.info(f"Self-Healed via Live Web Search Fallback (DuckDuckGo).{latency_badge}")
-            else:
-                st.success(f"Verified Grounded Answer from Local Knowledge Base.{latency_badge}")
-
-            st.markdown(res.get("final_answer", ""))
-
+        with diag_col1:
+            st.subheader("🛠️ Latest Turn Audit & Feedback")
             btn_col1, btn_col2 = st.columns(2)
             trace_md = "\n".join([f"- **{t['step']}**: {t['detail']}" for t in res.get("trace_log", [])])
             report_md = (
                 f"# Self-Healing RAG Audit Report\n\n"
                 f"**Question:** {res.get('question', '')}\n\n"
-                f"**Latency:** {res.get('latency_sec', 0.0)}s | **LangSmith Run ID:** `{res.get('langsmith_run_id', 'N/A')}`\n\n"
+                f"**Route:** `{res.get('intent', 'knowledge_rag')}` | **Latency:** {res.get('latency_sec', 0.0)}s\n\n"
                 f"## Verified Answer\n{res.get('final_answer', '')}\n\n"
                 f"## Execution Trace\n{trace_md}\n"
             )
@@ -294,8 +357,21 @@ with tab_studio:
                 m3.metric("Context Precision", f"{sc.context_precision:.2f} / 1.00")
                 st.caption(f"**Judge Assessment:** {sc.judge_note}")
 
-        with trace_col:
-            st.subheader("🧭 Live Self-Healing Execution Trace")
+            rel_docs = res.get("relevant_docs") or []
+            if rel_docs:
+                st.markdown("#### 📄 Active Evidence Chunks")
+                for idx, doc in enumerate(rel_docs, start=1):
+                    label = (
+                        f"Web {idx}: {doc['source']}"
+                        if str(doc.get("id", "")).startswith("web_")
+                        else f"Doc {idx}: {doc['source']} (Page {doc['page']}) — {doc['matched_by']} | RRF: {doc['rrf_score']}"
+                    )
+                    with st.expander(label, expanded=False):
+                        st.caption(f"**CRAG Grader Note:** {doc.get('grade_reason', 'Verified relevant')}")
+                        st.write(doc["content"])
+
+        with diag_col2:
+            st.subheader("🧭 Live Execution Trace")
             for step_item in res.get("trace_log", []):
                 st_type = step_item.get("status", "info")
                 css_class = (
@@ -317,22 +393,6 @@ with tab_studio:
                     f'<span style="font-size: 0.9rem;">{step_item["detail"]}</span></div>',
                     unsafe_allow_html=True,
                 )
-
-        st.divider()
-        st.subheader("📄 Verified Evidence & Retrieval Scores")
-        rel_docs = res.get("relevant_docs") or []
-        if not rel_docs:
-            st.caption("No chunks passed relevance verification for this query.")
-        else:
-            for idx, doc in enumerate(rel_docs, start=1):
-                label = (
-                    f"Web {idx}: {doc['source']}"
-                    if str(doc.get("id", "")).startswith("web_")
-                    else f"Doc {idx}: {doc['source']} (Page {doc['page']}) — {doc['matched_by']} | RRF: {doc['rrf_score']}"
-                )
-                with st.expander(label, expanded=(idx == 1)):
-                    st.caption(f"**CRAG Grader Note:** {doc.get('grade_reason', 'Verified relevant')}")
-                    st.write(doc["content"])
 
 with tab_eval:
     st.subheader("📊 Full-Stack Evaluation: RAGAS + Agent Trajectory + Safety + Operations")
