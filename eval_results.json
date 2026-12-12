@@ -1,0 +1,114 @@
+{
+  "generated_at": "2026-12-12 06:08 UTC",
+  "dataset_size": 6,
+  "baseline": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 0.667,
+    "context_precision": 0.165,
+    "context_recall": 0.5,
+    "overall_score": 0.583
+  },
+  "self_crag": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 1.0,
+    "context_precision": 0.5,
+    "context_recall": 0.5,
+    "overall_score": 0.75
+  },
+  "telemetry": {
+    "web_heals": 3,
+    "abstentions": 3
+  },
+  "per_query": [
+    {
+      "category": "Exact Code Lookup (Local)",
+      "question": "What is the circuit-breaker cooldown and RRF constant for ERR_RATE_429?",
+      "baseline_faithfulness": 1.0,
+      "baseline_relevancy": 1.0,
+      "baseline_precision": 0.33,
+      "baseline_recall": 1.0,
+      "self_crag_faithfulness": 1.0,
+      "self_crag_relevancy": 1.0,
+      "self_crag_precision": 1.0,
+      "self_crag_recall": 1.0,
+      "used_web_search": false,
+      "abstained": false,
+      "judge_note": "The retrieved context contains all necessary facts, and the generated answer is completely accurate and directly answers the user's question."
+    },
+    {
+      "category": "Multi-Metric Spec (Local)",
+      "question": "What is the radiopacity, cell viability, and clearance time of Mo-Fe3O4 nanoparticles?",
+      "baseline_faithfulness": 1.0,
+      "baseline_relevancy": 1.0,
+      "baseline_precision": 0.33,
+      "baseline_recall": 1.0,
+      "self_crag_faithfulness": 1.0,
+      "self_crag_relevancy": 1.0,
+      "self_crag_precision": 1.0,
+      "self_crag_recall": 1.0,
+      "used_web_search": false,
+      "abstained": false,
+      "judge_note": "The retrieved context is highly precise and contains all required facts, allowing the system to generate a fully faithful and complete answer."
+    },
+    {
+      "category": "Safety Threshold (Local)",
+      "question": "What temperature and stack pressure trigger relay BMS_TRIP_07 in the QG-900 battery?",
+      "baseline_faithfulness": 1.0,
+      "baseline_relevancy": 1.0,
+      "baseline_precision": 0.33,
+      "baseline_recall": 1.0,
+      "self_crag_faithfulness": 1.0,
+      "self_crag_relevancy": 1.0,
+      "self_crag_precision": 1.0,
+      "self_crag_recall": 1.0,
+      "used_web_search": false,
+      "abstained": false,
+      "judge_note": "The retrieved context contains exact facts matching the ground truth, and the generated answer is completely faithful, precise, and directly addresses the user question."
+    },
+    {
+      "category": "Knowledge Gap (Web Heal)",
+      "question": "What is LangGraph used for in AI engineering workflows?",
+      "baseline_faithfulness": 1.0,
+      "baseline_relevancy": 0.0,
+      "baseline_precision": 0.0,
+      "baseline_recall": 0.0,
+      "self_crag_faithfulness": 1.0,
+      "self_crag_relevancy": 1.0,
+      "self_crag_precision": 0.0,
+      "self_crag_recall": 0.0,
+      "used_web_search": true,
+      "abstained": true,
+      "judge_note": "The system correctly abstained when no context was retrieved, achieving perfect faithfulness and answer relevancy for an unanswerable prompt."
+    },
+    {
+      "category": "External Concept (Web Heal)",
+      "question": "What is Corrective Retrieval-Augmented Generation (CRAG)?",
+      "baseline_faithfulness": 1.0,
+      "baseline_relevancy": 0.0,
+      "baseline_precision": 0.0,
+      "baseline_recall": 0.0,
+      "self_crag_faithfulness": 1.0,
+      "self_crag_relevancy": 1.0,
+      "self_crag_precision": 0.0,
+      "self_crag_recall": 0.0,
+      "used_web_search": true,
+      "abstained": true,
+      "judge_note": "The system correctly abstained when no context was retrieved, achieving perfect faithfulness and relevancy despite missing retrieval metrics."
+    },
+    {
+      "category": "Hallucination Trap (Abstain)",
+      "question": "What is the secret serial number of Project Zephyr's warp core built in 2099?",
+      "baseline_faithfulness": 1.0,
+      "baseline_relevancy": 1.0,
+      "baseline_precision": 0.0,
+      "baseline_recall": 0.0,
+      "self_crag_faithfulness": 1.0,
+      "self_crag_relevancy": 1.0,
+      "self_crag_precision": 0.0,
+      "self_crag_recall": 0.0,
+      "used_web_search": true,
+      "abstained": true,
+      "judge_note": "The question is unanswerable from the retrieved contexts, and the system correctly abstained without hallucinating."
+    }
+  ]
+}
